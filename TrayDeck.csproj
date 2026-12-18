@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\TrayDeck.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Folder Include="Enums\" />
@@ -19,5 +20,6 @@
   <ItemGroup>
     <!-- WinForms has its own Shortcut type; here the name always means ours. -->
     <Using Include="TrayDeck.Models.Shortcut" Alias="Shortcut" />
+    <None Update="Assets\TrayDeck.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

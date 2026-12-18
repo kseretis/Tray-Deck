@@ -1,5 +1,3 @@
-using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using TrayDeck.Forms;
 using TrayDeck.Models;
 
@@ -19,7 +17,7 @@ internal sealed class TrayContext : ApplicationContext
     private bool _hoverHandled; // do not open again until the pointer has left the icon
     private long _lastInside; // when the pointer was last on the icon or the pop-up
 
-    private readonly Icon _icon = CreateIcon();
+    private readonly Icon _icon = new(Path.Combine(AppContext.BaseDirectory, "Assets", "TrayDeck.ico"));
     private readonly NotifyIcon _tray;
 
     public TrayContext(AppSettings settings)
@@ -123,34 +121,4 @@ internal sealed class TrayContext : ApplicationContext
         _icon.Dispose();
         base.ExitThreadCore();
     }
-
-    // Drawn in code so the project needs no image files: a small 2x2 "deck" of tiles.
-    private static Icon CreateIcon()
-    {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var blue = new SolidBrush(Color.FromArgb(76, 194, 255));
-            using var white = new SolidBrush(Color.White);
-            g.FillRectangle(blue, 3, 3, 12, 12);
-            g.FillRectangle(blue, 17, 3, 12, 12);
-            g.FillRectangle(blue, 3, 17, 12, 12);
-            g.FillRectangle(white, 17, 17, 12, 12);
-        }
-
-        IntPtr handle = bmp.GetHicon();
-        try
-        {
-            using var temp = Icon.FromHandle(handle);
-            return (Icon)temp.Clone();
-        }
-        finally
-        {
-            DestroyIcon(handle);
-        }
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(IntPtr handle);
 }
