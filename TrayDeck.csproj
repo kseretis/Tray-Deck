@@ -14,10 +14,6 @@
     <Folder Include="Models\" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Next to the .exe, also when publishing a single file, so it can be edited. -->
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-  </ItemGroup>
-  <ItemGroup>
     <!-- WinForms has its own Shortcut type; here the name always means ours. -->
     <Using Include="TrayDeck.Models.Shortcut" Alias="Shortcut" />
     <None Update="Assets\TrayDeck.ico" CopyToOutputDirectory="PreserveNewest" />
