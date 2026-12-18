@@ -17,7 +17,7 @@ internal sealed class TrayContext : ApplicationContext
     private bool _hoverHandled; // do not open again until the pointer has left the icon
     private long _lastInside; // when the pointer was last on the icon or the pop-up
 
-    private readonly Icon _icon = new(Path.Combine(AppContext.BaseDirectory, "Assets", "TrayDeck.ico"));
+    private readonly Icon _icon = new(typeof(TrayContext).Assembly.GetManifestResourceStream("TrayDeck.ico")!);
     private readonly NotifyIcon _tray;
 
     public TrayContext(AppSettings settings)

@@ -10,7 +10,7 @@ the folder that is open in the deck:
 The tray icon's right-click menu has an **Open on hover** option (off by default), saved in
 `settings.json` next to the deck.
 
-The deck is saved in `%APPDATA%\TrayDeck\deck.json` (set in `appsettings.json`). Tiles are reordered by
+The deck is saved in `%APPDATA%\TrayDeck\deck.json`. Tiles are reordered by
 dragging, within the open folder only. Right-clicking a tile
 offers **Delete**, which removes it from the deck but never touches files on the PC; only a folder that
 is not empty asks for confirmation. Renaming tiles is not implemented yet.
@@ -19,15 +19,13 @@ is not empty asks for confirmation. Renaming tiles is not implemented yet.
 
 - Run: `dotnet run` (exit the running copy from the tray first; only one instance is allowed)
 - Build: `dotnet build`
-- Single .exe: see `README.txt`
+- Publish a self-contained Windows x64 .exe from macOS using the .NET 10 SDK container:
+  `docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet publish TrayDeck.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish`
 
 There are no automated tests.
 
 ## Settings
 
-- `appsettings.json` (class `AppSettings`): app name, file paths and hover delays. Read at startup, never
-  written by the app. Put new configurable values here, not in code. It must stay next to the .exe;
-  without it the defaults in `AppSettings` apply, so keep the two in line.
 - `settings.json` (class `UserSettings`): what the user chooses in the app.
 
 ## Folder rules
@@ -46,7 +44,7 @@ Other classes stay in the project root.
 
 ## How it fits together
 
-- `Program.cs`: entry point, single-instance check and loading of `appsettings.json`.
+- `Program.cs`: entry point, single-instance check and loading of app settings (built-in defaults).
 - `TrayContext.cs`: owns the tray icon, its right-click menu, the hover timer and the pop-up.
 - `JsonStore.cs`: loads and saves the deck and the settings. An unreadable file is kept as `*.bad`.
 - `ShellIcons.cs`: the Explorer icons shown on the tiles.
@@ -55,7 +53,7 @@ Other classes stay in the project root.
 - `Models/Folder.cs`: an `Item` with a list of items, which may include other folders.
 - `Models/Shortcut.cs`: an `Item` with the path of a file. WinForms also has a `Shortcut` type, so
   `TrayDeck.csproj` has an alias that makes the name always mean ours.
-- `Models/AppSettings.cs`, `Models/UserSettings.cs`: see Settings.
+- `Models/AppSettings.cs`, `Models/UserSettings.cs`: app defaults and user settings.
 - `Forms/FlyoutForm.cs`: the pop-up. It hides when it loses focus, so open every dialog through
   `WithDialog`, which keeps it open. Our own dialogs also need `TopMost = true`, or they open behind it.
   When opened by hover (`Peek`) it must not take the focus: do not set `TopMost` on this form, which does. It then

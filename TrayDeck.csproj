@@ -16,6 +16,7 @@
   <ItemGroup>
     <!-- WinForms has its own Shortcut type; here the name always means ours. -->
     <Using Include="TrayDeck.Models.Shortcut" Alias="Shortcut" />
-    <None Update="Assets\TrayDeck.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Inside the .exe, so a single published file has its tray icon. -->
+    <EmbeddedResource Include="Assets\TrayDeck.ico" LogicalName="TrayDeck.ico" />
   </ItemGroup>
 </Project>
