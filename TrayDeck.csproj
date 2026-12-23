@@ -9,7 +9,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\TrayDeck.ico</ApplicationIcon>
     <!-- Shown at the bottom right of the deck. Raise it with every release, and use the same number for the git tag. -->
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <Folder Include="Enums\" />
