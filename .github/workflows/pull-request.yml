@@ -1,0 +1,52 @@
+name: Check pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main itself (HEAD^1)
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Version must be higher than on main
+        run: |
+          git show HEAD^1:TrayDeck.csproj > main.csproj
+          old=$(dotnet msbuild main.csproj -getProperty:Version)
+          new=$(dotnet msbuild TrayDeck.csproj -getProperty:Version)
+          highest=$(printf '%s\n' "$old" "$new" | sort -V | tail -n 1)
+          if [[ "$new" == "$old" || "$new" != "$highest" ]]; then
+            echo "::error file=TrayDeck.csproj::Version $new must be higher than $old, the version on main. Raise <Version> in TrayDeck.csproj."
+            exit 1
+          fi
+          echo "Version goes from $old to $new."
+
+  build:
+    needs: version # only when the version is right
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build TrayDeck.csproj --configuration Release
+        

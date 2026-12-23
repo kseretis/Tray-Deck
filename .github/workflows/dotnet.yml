@@ -3,8 +3,6 @@ name: Build TrayDeck
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -21,6 +19,26 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      # The commit of the release itself passes, so its build can be run again.
+      # Fail unless the version is higher than every released one (the git tags, such as 1.0.1 or v1.0.1).
+      - name: Check that the version is higher than the latest release
+        shell: bash
+        run: |
+          version=$(dotnet msbuild TrayDeck.csproj -getProperty:Version | tr -d '\r')
+          tags=$(git ls-remote --tags origin)
+          latest=$(sed -nE 's#.*refs/tags/v?([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' <<< "$tags" | sort -V | tail -n 1)
+          highest=$(printf '%s\n' "$latest" "$version" | sort -V | tail -n 1)
+
+          # The ^{} form is the commit behind an annotated tag.
+          if grep -qE "^$GITHUB_SHA\s+refs/tags/v?${version//./\\.}(\^\{\})?$" <<< "$tags"; then
+            echo "This is the commit of release $version."
+          elif [[ "$version" == "$latest" || "$version" != "$highest" ]]; then
+            echo "::error file=TrayDeck.csproj::Version $version must be higher than the latest release, $latest. Raise <Version> in TrayDeck.csproj."
+            exit 1
+          else
+            echo "Version $version is higher than the latest release, ${latest:-none}."
+          fi
 
       - name: Build
         run: dotnet build TrayDeck.csproj --configuration Release
