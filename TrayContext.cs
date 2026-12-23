@@ -1,5 +1,6 @@
 using TrayDeck.Forms;
 using TrayDeck.Models;
+using Microsoft.Win32;
 
 namespace TrayDeck;
 
@@ -19,6 +20,8 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly Icon _icon = new(typeof(TrayContext).Assembly.GetManifestResourceStream("TrayDeck.ico")!);
     private readonly NotifyIcon _tray;
+    private const string StartupRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupValueName = "TrayDeck";
 
     public TrayContext(AppSettings settings)
     {
@@ -35,9 +38,17 @@ internal sealed class TrayContext : ApplicationContext
         };
         hoverOption.CheckedChanged += (_, _) => SetOpenOnHover(hoverOption.Checked);
 
+        var startupOption = new ToolStripMenuItem("Open when Windows starts")
+        {
+            CheckOnClick = true,
+            Checked = _userSettings.StartWithWindows
+        };
+        startupOption.CheckedChanged += (_, _) => SetStartWithWindows(startupOption.Checked);
+
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open", null, (_, _) => _flyout.ShowNearTray());
         menu.Items.Add(hoverOption);
+        menu.Items.Add(startupOption);
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
 
         _tray = new NotifyIcon
@@ -54,6 +65,33 @@ internal sealed class TrayContext : ApplicationContext
         _tray.MouseDown += (_, _) => _hoverHandled = true; // the click decides, not the hover
         _tray.MouseMove += (_, _) => OnIconMouseMove();
         _hoverTimer.Tick += (_, _) => OnHoverTick();
+    }
+
+    private void SetStartWithWindows(bool enabled)
+    {
+        try
+        {
+            using RegistryKey key = Registry.CurrentUser.OpenSubKey(StartupRegistryKey, writable: true)
+                ?? Registry.CurrentUser.CreateSubKey(StartupRegistryKey, writable: true);
+            if (enabled)
+            {
+                string executablePath = Environment.ProcessPath
+                    ?? throw new InvalidOperationException("Could not find the TrayDeck executable path.");
+                key.SetValue(StartupValueName, $"\"{executablePath}\"");
+            }
+            else
+            {
+                key.DeleteValue(StartupValueName, throwOnMissingValue: false);
+            }
+
+            _userSettings.StartWithWindows = enabled;
+            _userSettingsStore.Save(_userSettings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show($"The startup setting could not be changed.\n\n{ex.Message}", _settings.AppName,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void SetOpenOnHover(bool enabled)

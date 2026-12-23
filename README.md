@@ -10,6 +10,7 @@ TrayDeck is a Windows system tray launcher for your files, apps, and folders. Ke
 - Add a shortcut with the **+** button.
 - Drag tiles to reorder them.
 - Remove a shortcut from its right-click menu.
+- Choose whether TrayDeck opens when you sign in to Windows.
 - Open or close the deck by left-clicking the tray icon.
 
 ## Requirements
@@ -35,4 +36,4 @@ dotnet run
 2. Click **+** to add a file or folder.
 3. Click a tile to open its item, or drag tiles to change their order.
 4. Right-click a tile to remove its shortcut.
-5. Right-click the tray icon to exit TrayDeck.
+5. Right-click the tray icon to enable **Open when Windows starts** or exit TrayDeck.
