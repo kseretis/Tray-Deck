@@ -27,6 +27,7 @@ There are no automated tests.
 ## Settings
 
 - `settings.json` (class `UserSettings`): what the user chooses in the app.
+- App version: `<Version>` in `TrayDeck.csproj`, shown at the bottom right of the deck. Raise it with every release.
 
 ## Folder rules
 

@@ -13,11 +13,15 @@ internal sealed class FlyoutForm : Form
 {
     private static readonly Color Background = Color.FromArgb(32, 32, 32);
     private static readonly Color FooterColor = Color.FromArgb(28, 28, 28);
-    private static readonly Color ButtonColor = Color.FromArgb(50, 50, 50);
-    private static readonly Color ButtonHover = Color.FromArgb(64, 64, 64);
-    private static readonly Color ButtonPressed = Color.FromArgb(40, 40, 40);
-    private static readonly Color ButtonEdge = Color.FromArgb(85, 85, 85);
-    private static readonly Color MenuHover = Color.FromArgb(36, 36, 36);
+    private static readonly Color VersionColor = Color.FromArgb(140, 140, 140);
+    private static readonly Color MenuColor = Color.FromArgb(44, 44, 44);
+    private static readonly Color MenuEdge = Color.FromArgb(66, 66, 66);
+
+    // Thin layers of white over whatever is behind, as in the Windows 11 and PowerToys buttons.
+    private static readonly Color HoverFill = Color.FromArgb(20, Color.White);
+    private static readonly Color HoverEdge = Color.FromArgb(28, Color.White);
+    private static readonly Color PressedFill = Color.FromArgb(10, Color.White);
+    private static readonly Color PressedEdge = Color.FromArgb(18, Color.White);
 
     private readonly string _appName;
     private readonly JsonStore<List<Item>> _store;
@@ -29,6 +33,7 @@ internal sealed class FlyoutForm : Form
     private readonly Button _addButton;
     private readonly Button _settingsButton;
     private readonly Panel _footer;
+    private readonly Label _version;
     private readonly ToolTip _toolTip = new();
     private readonly ContextMenuStrip _addMenu;
     private readonly ContextMenuStrip _settingsMenu;
@@ -85,120 +90,113 @@ internal sealed class FlyoutForm : Form
             UseMnemonic = false
         };
 
-        _backButton = CreateHeaderButton("\u2039", "Back");
+        _backButton = CreateHeaderButton("Back", DrawBack);
         _backButton.Click += (_, _) =>
         {
             _openFolders.Pop();
             ShowCurrentFolder();
         };
 
-        _addButton = CreateAddButton();
+        _addButton = CreateHeaderButton("New shortcut", DrawPlus);
         _tileMenu = CreateTileMenu();
         _addMenu = CreateAddMenu();
-        _addButton.Click += (_, _) => _addMenu.Show(
-            _addButton, new Point(_addButton.Width, _addButton.Height), ToolStripDropDownDirection.BelowLeft);
+        _addButton.Click += (_, _) => ShowBelow(_addButton, _addMenu);
 
-        _settingsButton = CreateHeaderButton("\u22ee", "Settings");
-        _settingsButton.Font = new Font("Segoe UI", 16f);
-        _settingsButton.BackColor = Background;
-        _settingsButton.FlatAppearance.MouseDownBackColor = ButtonPressed;
+        _settingsButton = CreateHeaderButton("Settings", DrawDots);
         _settingsMenu = CreateMenu();
         _settingsMenu.ShowCheckMargin = true;
         var hoverOption = new ToolStripMenuItem("Open on hover")
         {
             CheckOnClick = true,
-            Checked = userSettings.OpenOnHover,
-            TextAlign = ContentAlignment.MiddleRight,
-            AutoSize = false,
-            Size = new Size(LogicalToDeviceUnits(220), LogicalToDeviceUnits(34))
+            Checked = userSettings.OpenOnHover
         };
         hoverOption.CheckedChanged += (_, _) => setOpenOnHover(hoverOption.Checked);
         var startupOption = new ToolStripMenuItem("Start with Windows")
         {
             CheckOnClick = true,
-            Checked = userSettings.StartWithWindows,
-            TextAlign = ContentAlignment.MiddleRight,
-            AutoSize = false,
-            Size = new Size(LogicalToDeviceUnits(220), LogicalToDeviceUnits(34))
+            Checked = userSettings.StartWithWindows
         };
         startupOption.CheckedChanged += (_, _) => setStartWithWindows(startupOption.Checked);
         _settingsMenu.Items.AddRange([hoverOption, startupOption]);
-        _settingsButton.Click += (_, _) => _settingsMenu.Show(
-            _settingsButton, new Point(_settingsButton.Width, _settingsButton.Height), ToolStripDropDownDirection.BelowLeft);
+        _settingsButton.Click += (_, _) => ShowBelow(_settingsButton, _settingsMenu);
 
         _content = new FlowLayoutPanel { AutoScroll = true };
         _footer = new Panel { BackColor = FooterColor };
+        _version = new Label
+        {
+            Text = $"v{typeof(FlyoutForm).Assembly.GetName().Version?.ToString(3)}",
+            ForeColor = VersionColor,
+            TextAlign = ContentAlignment.MiddleRight
+        };
+        _footer.Controls.Add(_version);
 
         Controls.AddRange([_backButton, _title, _addButton, _settingsButton, _content, _footer]);
         ShowCurrentFolder();
     }
 
-    private Button CreateHeaderButton(string text, string description)
+    private SoftButton CreateHeaderButton(string description, Action<Graphics, Pen, PointF, float> drawIcon)
     {
-        var button = new Button
+        var button = new SoftButton(inset: 0)
         {
-            Text = text,
-            Font = new Font("Segoe UI", 14f),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = ButtonColor,
-            TextAlign = ContentAlignment.MiddleCenter,
+            BackColor = Background,
             Cursor = Cursors.Hand,
             AccessibleName = description
         };
-        button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.MouseOverBackColor = ButtonHover;
+        button.DrawContent = (g, pressed) =>
+        {
+            float scale = button.DeviceDpi / 96f;
+            using var pen = new Pen(pressed ? Color.FromArgb(200, 200, 200) : Color.White,
+                Math.Max(1f, MathF.Round(1.25f * scale)))
+            {
+                StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round
+            };
+            // Whole pixels, or the thin lines blur.
+            drawIcon(g, pen, new PointF((button.Width - 1) / 2, (button.Height - 1) / 2), scale);
+        };
         _toolTip.SetToolTip(button, description);
         return button;
     }
 
-    /// <summary>A dark grey box with a lighter edge and a drawn plus, which stays centred at any scaling.</summary>
-    private Button CreateAddButton()
+    // The icons are drawn, so they stay centred and sharp at any scaling. Sizes are in units of 1/96 inch.
+    private static void DrawPlus(Graphics g, Pen pen, PointF center, float scale)
     {
-        Button button = CreateHeaderButton("", "New shortcut");
-        bool hover = false, pressed = false;
-        button.MouseEnter += (_, _) => { hover = true; button.Invalidate(); };
-        button.MouseLeave += (_, _) => { hover = false; pressed = false; button.Invalidate(); };
-        button.MouseDown += (_, e) =>
-        {
-            if (e.Button != MouseButtons.Left) return;
-            pressed = true;
-            button.Invalidate();
-        };
-        button.MouseUp += (_, _) => { pressed = false; button.Invalidate(); };
-
-        button.Paint += (_, e) =>
-        {
-            int S(int v) => button.LogicalToDeviceUnits(v);
-            Graphics g = e.Graphics;
-            g.Clear(ButtonEdge); // the edge, then the box inside it
-            int edge = S(2);
-            using (var fill = new SolidBrush(pressed ? ButtonPressed : hover ? ButtonHover : ButtonColor))
-                g.FillRectangle(fill, edge, edge, button.Width - 2 * edge, button.Height - 2 * edge);
-
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            float centerX = button.Width / 2f, centerY = button.Height / 2f, arm = S(7);
-            using var pen = new Pen(Color.White, S(2)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            g.DrawLine(pen, centerX - arm, centerY, centerX + arm, centerY);
-            g.DrawLine(pen, centerX, centerY - arm, centerX, centerY + arm);
-        };
-        return button;
+        float arm = 6 * scale;
+        g.DrawLine(pen, center.X - arm, center.Y, center.X + arm, center.Y);
+        g.DrawLine(pen, center.X, center.Y - arm, center.X, center.Y + arm);
     }
+
+    private static void DrawDots(Graphics g, Pen pen, PointF center, float scale)
+    {
+        float radius = 1.25f * scale;
+        for (int i = -1; i <= 1; i++)
+            g.FillEllipse(pen.Brush, center.X - radius, center.Y + i * 5 * scale - radius, 2 * radius, 2 * radius);
+    }
+
+    private static void DrawBack(Graphics g, Pen pen, PointF center, float scale) =>
+        g.DrawLines(pen, [
+            new PointF(center.X + 2.5f * scale, center.Y - 5 * scale),
+            new PointF(center.X - 2.5f * scale, center.Y),
+            new PointF(center.X + 2.5f * scale, center.Y + 5 * scale)
+        ]);
+
+    private static void ShowBelow(Button button, ContextMenuStrip menu) => menu.Show(button,
+        new Point(button.Width, button.Height + button.LogicalToDeviceUnits(4)), ToolStripDropDownDirection.BelowLeft);
 
     private ContextMenuStrip CreateMenu()
     {
         var menu = new ContextMenuStrip
         {
             ShowImageMargin = false,
-            BackColor = ButtonColor,
+            BackColor = MenuColor,
             ForeColor = Color.White,
             Cursor = Cursors.Hand,
-            Padding = new Padding(LogicalToDeviceUnits(2)),
+            Padding = new Padding(LogicalToDeviceUnits(4)),
             Renderer = new MenuRenderer()
         };
         Padding itemPadding = new(LogicalToDeviceUnits(8), LogicalToDeviceUnits(5),
             LogicalToDeviceUnits(8), LogicalToDeviceUnits(5));
         menu.ItemAdded += (_, e) => e.Item!.Padding = itemPadding;
+        menu.HandleCreated += (_, _) => RoundCorners(menu.Handle, small: true);
         return menu;
     }
 
@@ -386,27 +384,23 @@ internal sealed class FlyoutForm : Form
     private Button CreateTile(Item item)
     {
         Bitmap? icon = ShellIcons.Get(item);
-        var tile = new Button
+        var tile = new SoftButton(LogicalToDeviceUnits(2))
         {
             AccessibleName = item.Name,
             Tag = item,
             ContextMenuStrip = _tileMenu,
-            FlatStyle = FlatStyle.Flat,
             BackColor = Background,
             Cursor = Cursors.Hand
         };
-        tile.FlatAppearance.BorderSize = 0;
-        tile.FlatAppearance.MouseOverBackColor = ButtonHover;
         _toolTip.SetToolTip(tile, item is Shortcut shortcut ? shortcut.Path : item.Name);
 
-        // Drawn here because a Button lets long names run over its image.
-        tile.Paint += (_, e) =>
+        tile.DrawContent = (g, _) =>
         {
             int S(int v) => LogicalToDeviceUnits(v);
             if (icon is not null)
-                e.Graphics.DrawImage(icon, (tile.Width - S(32)) / 2, S(8), S(32), S(32));
-            TextRenderer.DrawText(e.Graphics, item.Name, Font,
-                new Rectangle(S(2), S(44), tile.Width - S(4), Font.Height * 2), ForeColor,
+                g.DrawImage(icon, (tile.Width - S(32)) / 2, S(8), S(32), S(32));
+            TextRenderer.DrawText(g, item.Name, Font,
+                new Rectangle(S(4), S(44), tile.Width - S(8), Font.Height * 2), ForeColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl
                 | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         };
@@ -542,6 +536,7 @@ internal sealed class FlyoutForm : Form
         _addButton.SetBounds(_settingsButton.Left - S(8 + 36), S(24), S(36), S(32));
         _title.SetBounds(titleLeft, S(30), _addButton.Left - S(8) - titleLeft, S(24));
         _footer.SetBounds(0, ClientSize.Height - S(48), ClientSize.Width, S(48));
+        _version.SetBounds(_footer.Width - S(24 + 120), 0, S(120), _footer.Height);
         // The tiles fill the space between the margins. The panel itself goes on to the right
         // edge, so a scroll bar fits in the margin and never pushes out the fourth tile.
         _content.SetBounds(S(24), S(72), ClientSize.Width - S(24), _footer.Top - S(80));
@@ -610,24 +605,112 @@ internal sealed class FlyoutForm : Form
         base.Dispose(disposing);
     }
 
-    private sealed class MenuColors : ProfessionalColorTable
+    /// <summary>Only the content at rest; a soft rounded box with a thin edge when hovered or pressed.</summary>
+    /// <param name="inset">The space in pixels between the box and the edge of the button.</param>
+    private sealed class SoftButton(int inset) : Button
     {
-        public override Color ToolStripDropDownBackground => ButtonColor;
-        public override Color MenuBorder => ButtonHover;
-        public override Color MenuItemBorder => ButtonHover;
-        public override Color MenuItemSelected => MenuHover;
+        /// <summary>Draws what is in the button. The bool is true while it is pressed.</summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Action<Graphics, bool>? DrawContent { get; set; }
+
+        private bool _hover, _pressed;
+
+        protected override void OnMouseEnter(EventArgs e) { SetState(true, _pressed); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { SetState(false, false); base.OnMouseLeave(e); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            SetState(_hover, e.Button == MouseButtons.Left);
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e) { SetState(_hover, false); base.OnMouseUp(e); }
+
+        // Hiding the pop-up under the pointer raises no MouseLeave.
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            if (!Visible) SetState(false, false);
+            base.OnVisibleChanged(e);
+        }
+
+        private void SetState(bool hover, bool pressed)
+        {
+            (_hover, _pressed) = (hover, pressed);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            var box = new Rectangle(inset, inset, Width - 2 * inset - 1, Height - 2 * inset - 1);
+            var corner = new Size(LogicalToDeviceUnits(8), LogicalToDeviceUnits(8));
+            if (_hover || _pressed)
+            {
+                using var fill = new SolidBrush(_pressed ? PressedFill : HoverFill);
+                using var edge = new Pen(_pressed ? PressedEdge : HoverEdge);
+                g.FillRoundedRectangle(fill, box, corner);
+                g.DrawRoundedRectangle(edge, box, corner);
+            }
+            if (Focused && ShowFocusCues) // only when the keyboard is used
+            {
+                using var focus = new Pen(Color.White);
+                g.DrawRoundedRectangle(focus, box, corner);
+            }
+
+            DrawContent?.Invoke(g, _pressed);
+        }
     }
 
-    /// <summary>Draws the highlighted menu item itself, so Windows' own colour never shows.</summary>
+    private sealed class MenuColors : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => MenuColor;
+        public override Color MenuBorder => MenuEdge;
+    }
+
+    /// <summary>Draws the menu's highlight and tick itself, so Windows' own colours never show.</summary>
     private sealed class MenuRenderer : ToolStripProfessionalRenderer
     {
         public MenuRenderer() : base(new MenuColors()) => RoundedEdges = false;
 
+        // Windows 11 draws a rounded edge around the menu (see RoundCorners); a square one would cut through it.
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            if (!HasRoundCorners) base.OnRenderToolStripBorder(e);
+        }
+
+        // No separate column behind the ticks.
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
+
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             if (!e.Item.Selected || !e.Item.Enabled) return; // the menu's background shows through
-            using var brush = new SolidBrush(MenuHover);
-            e.Graphics.FillRectangle(brush, new Rectangle(Point.Empty, e.Item.Size));
+            int S(int v) => e.ToolStrip!.LogicalToDeviceUnits(v);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var brush = new SolidBrush(e.Item.Pressed ? PressedFill : HoverFill);
+            // The items are wider than the menu, so the right end follows from the menu.
+            int left = S(3), right = e.ToolStrip!.Width - 2 * e.Item.Bounds.X - left;
+            e.Graphics.FillRoundedRectangle(brush,
+                new Rectangle(left, S(1), right - left - 1, e.Item.Height - 2 * S(1) - 1),
+                new Size(S(8), S(8)));
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            float scale = e.ToolStrip!.DeviceDpi / 96f;
+            float x = e.ImageRectangle.X + e.ImageRectangle.Width / 2f, y = e.Item.Height / 2f;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var pen = new Pen(Color.White, 1.5f * scale)
+            {
+                StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round
+            };
+            e.Graphics.DrawLines(pen, [
+                new PointF(x - 4.5f * scale, y),
+                new PointF(x - 1.5f * scale, y + 3 * scale),
+                new PointF(x + 4.5f * scale, y - 3.5f * scale)
+            ]);
         }
 
         // The full height of the item, so the text sits in its middle; it stays on the left.
@@ -640,12 +723,23 @@ internal sealed class FlyoutForm : Form
         }
     }
 
-    // Rounded corners on Windows 11; ignored by Windows 10.
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        int round = 2; // DWMWCP_ROUND
-        _ = DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
+        RoundCorners(Handle, small: false);
+    }
+
+    private static bool HasRoundCorners => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
+    /// <summary>Rounded corners on Windows 11; Windows 10 does not have them.</summary>
+    private static void RoundCorners(IntPtr window, bool small)
+    {
+        if (!HasRoundCorners) return;
+        int round = small ? 3 : 2; // DWMWCP_ROUNDSMALL : DWMWCP_ROUND
+        _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
+        if (!small) return;
+        int edge = ColorTranslator.ToWin32(MenuEdge);
+        _ = DwmSetWindowAttribute(window, 34, ref edge, sizeof(int)); // DWMWA_BORDER_COLOR
     }
 
     [DllImport("dwmapi.dll")]
