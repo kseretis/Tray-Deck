@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write # to create the tag and the release
+
+jobs:
+  release:
+    if: github.event.pull_request.merged # not when it is closed without merging
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out the merged code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish a single .exe
+        run: >
+          dotnet publish TrayDeck.csproj -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+
+      # The tag and the title are the version; the notes are the title and description of the pull request.
+      - name: Create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          version=$(dotnet msbuild TrayDeck.csproj -getProperty:Version | tr -d '\r')
+          printf '%s\n\n%s\n' "$TITLE" "$BODY" > notes.md
+          gh release create "$version" publish/TrayDeck.exe --target "$COMMIT" --title "$version" --notes-file notes.md
