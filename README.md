@@ -36,4 +36,5 @@ dotnet run
 2. Click **+** to add a file or folder.
 3. Click a tile to open its item, or drag tiles to change their order.
 4. Right-click a tile to remove its shortcut.
-5. Right-click the tray icon to enable **Open when Windows starts** or exit TrayDeck.
+5. Select the **Settings** button beside **+** to change **Open on hover** or **Start with Windows**.
+6. Right-click the tray icon and choose **Exit** to close TrayDeck.

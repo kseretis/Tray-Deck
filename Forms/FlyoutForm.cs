@@ -27,9 +27,11 @@ internal sealed class FlyoutForm : Form
     private readonly Button _backButton;
     private readonly Label _title;
     private readonly Button _addButton;
+    private readonly Button _settingsButton;
     private readonly Panel _footer;
     private readonly ToolTip _toolTip = new();
     private readonly ContextMenuStrip _addMenu;
+    private readonly ContextMenuStrip _settingsMenu;
     private readonly ContextMenuStrip _tileMenu;
     private long _hiddenAt;
     private bool _dialogOpen;
@@ -60,7 +62,8 @@ internal sealed class FlyoutForm : Form
         }
     }
 
-    public FlyoutForm(string appName, JsonStore<List<Item>> store)
+    public FlyoutForm(string appName, JsonStore<List<Item>> store, UserSettings userSettings,
+        Action<bool> setOpenOnHover, Action<bool> setStartWithWindows)
     {
         _appName = appName;
         _store = store;
@@ -95,10 +98,29 @@ internal sealed class FlyoutForm : Form
         _addButton.Click += (_, _) => _addMenu.Show(
             _addButton, new Point(_addButton.Width, _addButton.Height), ToolStripDropDownDirection.BelowLeft);
 
+        _settingsButton = CreateHeaderButton("\u22ee", "Settings");
+        _settingsButton.Font = new Font("Segoe UI", 16f);
+        _settingsMenu = CreateMenu();
+        var hoverOption = new ToolStripMenuItem("Open on hover")
+        {
+            CheckOnClick = true,
+            Checked = userSettings.OpenOnHover
+        };
+        hoverOption.CheckedChanged += (_, _) => setOpenOnHover(hoverOption.Checked);
+        var startupOption = new ToolStripMenuItem("Start with Windows")
+        {
+            CheckOnClick = true,
+            Checked = userSettings.StartWithWindows
+        };
+        startupOption.CheckedChanged += (_, _) => setStartWithWindows(startupOption.Checked);
+        _settingsMenu.Items.AddRange([hoverOption, startupOption]);
+        _settingsButton.Click += (_, _) => _settingsMenu.Show(
+            _settingsButton, new Point(_settingsButton.Width, _settingsButton.Height), ToolStripDropDownDirection.BelowLeft);
+
         _content = new FlowLayoutPanel { AutoScroll = true };
         _footer = new Panel { BackColor = FooterColor };
 
-        Controls.AddRange([_backButton, _title, _addButton, _content, _footer]);
+        Controls.AddRange([_backButton, _title, _addButton, _settingsButton, _content, _footer]);
         ShowCurrentFolder();
     }
 
@@ -507,7 +529,8 @@ internal sealed class FlyoutForm : Form
 
         int titleLeft = _openFolders.Count > 0 ? S(24 + 36 + 8) : S(24);
         _backButton.SetBounds(S(24), S(24), S(36), S(32));
-        _addButton.SetBounds(ClientSize.Width - S(24 + 36), S(24), S(36), S(32));
+        _settingsButton.SetBounds(ClientSize.Width - S(24 + 36), S(24), S(36), S(32));
+        _addButton.SetBounds(_settingsButton.Left - S(8 + 36), S(24), S(36), S(32));
         _title.SetBounds(titleLeft, S(30), _addButton.Left - S(8) - titleLeft, S(24));
         _footer.SetBounds(0, ClientSize.Height - S(48), ClientSize.Width, S(48));
         // The tiles fill the space between the margins. The panel itself goes on to the right
@@ -571,6 +594,7 @@ internal sealed class FlyoutForm : Form
         if (disposing)
         {
             _addMenu.Dispose();
+            _settingsMenu.Dispose();
             _tileMenu.Dispose();
             _toolTip.Dispose();
         }

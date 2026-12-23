@@ -26,29 +26,14 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext(AppSettings settings)
     {
         _settings = settings;
-        _flyout = new FlyoutForm(
-            settings.AppName, new JsonStore<List<Item>>(AppSettings.ResolvePath(settings.DeckPath)));
         _userSettingsStore = new JsonStore<UserSettings>(AppSettings.ResolvePath(settings.UserSettingsPath));
         _userSettings = _userSettingsStore.Load();
-
-        var hoverOption = new ToolStripMenuItem("Open on hover")
-        {
-            CheckOnClick = true,
-            Checked = _userSettings.OpenOnHover
-        };
-        hoverOption.CheckedChanged += (_, _) => SetOpenOnHover(hoverOption.Checked);
-
-        var startupOption = new ToolStripMenuItem("Open when Windows starts")
-        {
-            CheckOnClick = true,
-            Checked = _userSettings.StartWithWindows
-        };
-        startupOption.CheckedChanged += (_, _) => SetStartWithWindows(startupOption.Checked);
+        _flyout = new FlyoutForm(settings.AppName,
+            new JsonStore<List<Item>>(AppSettings.ResolvePath(settings.DeckPath)), _userSettings,
+            SetOpenOnHover, SetStartWithWindows);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open", null, (_, _) => _flyout.ShowNearTray());
-        menu.Items.Add(hoverOption);
-        menu.Items.Add(startupOption);
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
 
         _tray = new NotifyIcon
