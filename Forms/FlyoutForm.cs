@@ -100,17 +100,26 @@ internal sealed class FlyoutForm : Form
 
         _settingsButton = CreateHeaderButton("\u22ee", "Settings");
         _settingsButton.Font = new Font("Segoe UI", 16f);
+        _settingsButton.BackColor = Background;
+        _settingsButton.FlatAppearance.MouseDownBackColor = ButtonPressed;
         _settingsMenu = CreateMenu();
+        _settingsMenu.ShowCheckMargin = true;
         var hoverOption = new ToolStripMenuItem("Open on hover")
         {
             CheckOnClick = true,
-            Checked = userSettings.OpenOnHover
+            Checked = userSettings.OpenOnHover,
+            TextAlign = ContentAlignment.MiddleRight,
+            AutoSize = false,
+            Size = new Size(LogicalToDeviceUnits(220), LogicalToDeviceUnits(34))
         };
         hoverOption.CheckedChanged += (_, _) => setOpenOnHover(hoverOption.Checked);
         var startupOption = new ToolStripMenuItem("Start with Windows")
         {
             CheckOnClick = true,
-            Checked = userSettings.StartWithWindows
+            Checked = userSettings.StartWithWindows,
+            TextAlign = ContentAlignment.MiddleRight,
+            AutoSize = false,
+            Size = new Size(LogicalToDeviceUnits(220), LogicalToDeviceUnits(34))
         };
         startupOption.CheckedChanged += (_, _) => setStartWithWindows(startupOption.Checked);
         _settingsMenu.Items.AddRange([hoverOption, startupOption]);
